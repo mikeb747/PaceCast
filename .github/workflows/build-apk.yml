@@ -3,9 +3,15 @@ name: Build PaceCast Android APK
 on:
   push:
     branches: [ "main", "master" ]
+    tags: [ "v*", "V*" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional version override (e.g. 1.2.3). Leave blank to use android/app/build.gradle.kts.'
+        required: false
+        type: string
 
 jobs:
   build:
@@ -15,6 +21,29 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Resolve Release Version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            RAW_VERSION="$INPUT_VERSION"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            RAW_VERSION="${GITHUB_REF#refs/tags/}"
+          else
+            RAW_VERSION=$(sed -nE 's/.*(defaultVersionName|versionName)[[:space:]]*=[[:space:]]*"([^"]+)".*/\2/p' android/app/build.gradle.kts | head -n 1)
+          fi
+
+          # Strip leading v/V and keep safe filename characters
+          VERSION=$(printf '%s' "${RAW_VERSION#[vV]}" | tr -cd '0-9A-Za-z._-')
+          if [ -z "$VERSION" ]; then
+            echo "Failed to resolve a valid version number." >&2
+            exit 1
+          fi
+
+          echo "Resolved version: V${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -33,13 +62,22 @@ jobs:
         run: chmod +x android/gradlew
 
       - name: Build Optimized Release APK with Gradle
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
         run: |
           cd android
-          ./gradlew assembleRelease --stacktrace
+          ./gradlew assembleRelease -PversionName="$APP_VERSION" --stacktrace
+
+      - name: Rename Release APK with Version
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             "android/app/build/outputs/apk/release/PaceCast-V${APP_VERSION}.apk"
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PaceCast-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: PaceCast-V${{ steps.version.outputs.version }}-apk
+          path: android/app/build/outputs/apk/release/PaceCast-V${{ steps.version.outputs.version }}.apk
           if-no-files-found: error

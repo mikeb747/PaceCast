@@ -8,11 +8,14 @@ android {
     compileSdk = 34
 
     defaultConfig {
+        val defaultVersionName = "1.0.0"
+        val defaultVersionCode = 1
+
         applicationId = "com.pacecast.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: defaultVersionCode
+        versionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() } ?: defaultVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
