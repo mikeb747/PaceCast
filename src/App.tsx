@@ -1,10 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { PaceController } from './components/PaceController';
+
+const SPLASH_HOLD_MS = 1800;
+const SPLASH_FADE_MS = 450;
 
 export default function App() {
   const [isBroadcasting, setIsBroadcasting] = useState<boolean>(true);
   const [showStopBroadcastingConfirm, setShowStopBroadcastingConfirm] = useState<boolean>(false);
+  const [splashPhase, setSplashPhase] = useState<'visible' | 'fading' | 'hidden'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') return 'hidden';
+    }
+    return 'visible';
+  });
+
+  useEffect(() => {
+    if (splashPhase === 'hidden') return;
+    const fadeTimer = window.setTimeout(() => {
+      setSplashPhase('fading');
+    }, SPLASH_HOLD_MS);
+    const hideTimer = window.setTimeout(() => {
+      setSplashPhase('hidden');
+    }, SPLASH_HOLD_MS + SPLASH_FADE_MS);
+
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
 
   const handleToggleBroadcasting = () => {
     if (isBroadcasting) {
@@ -27,6 +52,26 @@ export default function App() {
           onToggleBroadcasting={handleToggleBroadcasting}
         />
       </main>
+
+      {/* Animated Panda Splash Screen: centered native-size GIF on #E6F8CC background without enlarging */}
+      {splashPhase !== 'hidden' && (
+        <div
+          role="status"
+          aria-label="PaceCast loading"
+          onClick={() => setSplashPhase('hidden')}
+          className={`fixed inset-0 z-50 flex items-center justify-center bg-[#E6F8CC] transition-opacity duration-[450ms] cursor-pointer ${
+            splashPhase === 'fading' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+        >
+          <img
+            src="/assets/aistudio/AnimatedPanda_db49b946.gif"
+            alt="PaceCast animated panda splash"
+            width={400}
+            height={225}
+            className="w-auto h-auto max-w-full max-h-full select-none pointer-events-none"
+          />
+        </div>
+      )}
 
       {/* Confirmation Dialog when turning off broadcasting */}
       {showStopBroadcastingConfirm && (

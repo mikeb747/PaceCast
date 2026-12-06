@@ -500,24 +500,24 @@ export const PaceController: React.FC<PaceControllerProps> = ({
         >
           <div className="grid grid-cols-2 gap-3 items-center">
             {/* Speed readout */}
-            <div className="text-center border-r border-[#2e3235] pr-2">
+            <div className="text-center border-r border-[#2e3235] pr-1.5 sm:pr-2">
               <div className="flex items-baseline justify-center gap-1 font-mono">
-                <span className="text-5xl sm:text-6xl font-black text-white tracking-tight leading-none">
+                <span className="text-[52px] sm:text-[66px] font-black text-white tracking-tighter leading-none">
                   {unitSystem === 'metric' ? speed.toFixed(1) : kmhToMph(speed).toFixed(1)}
                 </span>
-                <span className="text-sm sm:text-base font-semibold text-neutral-400">
+                <span className="text-sm sm:text-base font-semibold text-neutral-400 shrink-0">
                   {unitSystem === 'metric' ? 'km/h' : 'mph'}
                 </span>
               </div>
             </div>
 
             {/* Pace readout (/km or /mi) */}
-            <div className="text-center pl-2">
+            <div className="text-center pl-1.5 sm:pl-2">
               <div className="flex items-baseline justify-center gap-1 font-mono">
-                <span className="text-5xl sm:text-6xl font-black text-[#4ade80] tracking-tight leading-none">
+                <span className="text-[52px] sm:text-[66px] font-black text-[#4ade80] tracking-tighter leading-none">
                   {unitSystem === 'metric' ? formatPace(speed) : formatPaceMile(speed)}
                 </span>
-                <span className="text-sm sm:text-base font-semibold text-neutral-400">
+                <span className="text-sm sm:text-base font-semibold text-neutral-400 shrink-0">
                   {unitSystem === 'metric' ? '/km' : '/mi'}
                 </span>
               </div>
@@ -541,7 +541,7 @@ export const PaceController: React.FC<PaceControllerProps> = ({
         {/* Adjuster Buttons: ZERO padding under, left of '-', and right of '+' */}
         <div className="flex items-stretch justify-between w-full pt-1 pb-0 pl-0 pr-0">
           <button
-            className="btn-3d-neutral flex-1 h-[58px] rounded-none rounded-bl-2xl flex items-center justify-center text-4xl font-bold cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+            className="btn-3d-neutral flex-1 h-[58px] rounded-none rounded-bl-2xl flex items-center justify-center text-[46px] leading-none font-bold cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
             aria-label="Decrease speed"
             onPointerDown={() => startHold(-1)}
             onPointerUp={stopHold}
@@ -554,12 +554,12 @@ export const PaceController: React.FC<PaceControllerProps> = ({
           </button>
 
           <div className="flex flex-col items-center justify-center px-2 sm:px-3 select-none">
-            <span className="text-sm font-black text-white">± 0.1</span>
-            <span className="text-[11px] text-neutral-400 whitespace-nowrap">Hold for 0.5</span>
+            <span className="text-lg font-black text-white leading-tight">± 0.1</span>
+            <span className="text-xs text-neutral-400 whitespace-nowrap">Hold for 0.5</span>
           </div>
 
           <button
-            className="btn-3d-mint flex-1 h-[58px] rounded-none rounded-br-2xl flex items-center justify-center text-4xl font-black cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+            className="btn-3d-mint flex-1 h-[58px] rounded-none rounded-br-2xl flex items-center justify-center text-[46px] leading-none font-black cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
             aria-label="Increase speed"
             onPointerDown={() => startHold(1)}
             onPointerUp={stopHold}
@@ -573,28 +573,34 @@ export const PaceController: React.FC<PaceControllerProps> = ({
         </div>
       </section>
 
-      {/* Quick Speed Presets Bar (shrink-0, 52px buttons) */}
-      <section className="shrink-0 space-y-1" aria-labelledby="presets-heading">
-        <div
-          style={{ marginBottom: '0px', marginTop: '-6px' }}
-          className="flex items-center justify-between text-sm font-bold text-neutral-400 uppercase tracking-wider px-1"
+      {/* Quick Speed Presets Header */}
+      <div
+        style={{ marginBottom: '-2px', marginTop: '-6px' }}
+        className="shrink-0 flex items-center justify-between text-sm font-bold text-neutral-400 uppercase tracking-wider px-1"
+      >
+        <span
+          id="presets-heading"
+          style={{ fontWeight: 'bold', fontSize: '14px', color: '#b6b6b6' }}
+          className="flex items-center gap-1.5"
         >
-          <span
-            id="presets-heading"
-            style={{ fontWeight: 'bold', fontSize: '14px', color: '#b6b6b6' }}
-            className="flex items-center gap-1.5"
-          >
-            <Layers className="w-4 h-4 text-emerald-400" />
-            Presets
-          </span>
-          <span
-            style={{ height: '20px', fontSize: '13px', fontWeight: 'bold', color: '#b6b6b6' }}
-            className="text-xs text-neutral-400 font-normal"
-          >
-            Press and hold to change
-          </span>
-        </div>
-        <div className="grid grid-cols-6 gap-1.5">
+          <Layers className="w-4 h-4 text-emerald-400" />
+          Presets
+        </span>
+        <span
+          style={{ height: '20px', fontSize: '13px', fontWeight: 'bold', color: '#b6b6b6' }}
+          className="text-xs text-neutral-400 font-normal"
+        >
+          Press and hold to change
+        </span>
+      </div>
+
+      {/* Proportional Bottom Control Grid: Presets (max 52px) + Switch/Buffer (max 76px) + Enter Pace & Keypad shrink together on compact screens */}
+      <div className="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 pb-0.5">
+        {/* Quick Speed Presets Row (shrinks proportionally with keypad, capped at 52px max height) */}
+        <section
+          className="flex-[0.68] min-h-0 max-h-[52px] grid grid-cols-6 gap-1.5"
+          aria-labelledby="presets-heading"
+        >
           {presets.map((p, index) => {
             const isSelected =
               unitSystem === 'metric'
@@ -612,122 +618,125 @@ export const PaceController: React.FC<PaceControllerProps> = ({
                 onPointerCancel={handlePresetPointerCancel}
                 onPointerLeave={handlePresetPointerCancel}
                 onContextMenu={(e) => e.preventDefault()}
-                className={`h-[52px] rounded-lg font-mono text-[18px] sm:text-[20px] font-bold border transition cursor-pointer flex flex-col items-center justify-center select-none active:scale-[0.98] ${
+                className={`[container-type:size] h-full w-full rounded-lg font-mono tracking-tighter font-bold border transition cursor-pointer flex items-center justify-center select-none overflow-hidden active:scale-[0.98] ${
                   isSelected
                     ? 'bg-emerald-500 text-black border-emerald-400 shadow-[0_0_8px_rgba(74,222,128,0.3)]'
                     : 'bg-[#222527] text-neutral-300 border-[#2e3235] hover:border-neutral-500 hover:text-white'
                 }`}
                 aria-label={`Preset ${index + 1}: ${presetLabel} ${unitLabel}. Press and hold 1s to change.`}
               >
-                <span>{presetLabel}</span>
+                <span className="text-[clamp(14px,min(56cqh,40cqw),28px)] leading-none whitespace-nowrap">
+                  {presetLabel}
+                </span>
               </button>
             );
           })}
-        </div>
-      </section>
+        </section>
 
-      {/* Switch Card & Keypad Display Row (shrink-0, 80px tall, 25% larger text) */}
-      <div className="shrink-0 grid grid-cols-2 gap-2 sm:gap-3">
-        {/* Switch Button with 'Switch' text inside next to the icon */}
-        <button
-          onClick={recallPrevious}
-          style={{ height: '80px' }}
-          className="h-[80px] flex items-center justify-between px-2.5 sm:px-3.5 rounded-xl bg-[#222527] border border-[#2e3235] hover:border-emerald-500/40 transition group cursor-pointer text-left overflow-hidden"
-          title="Tap to switch with Current Pace (Interval Mode)"
-          aria-label={`Switch with previous pace of ${unitSystem === 'metric' ? previousSpeed.toFixed(1) + ' km/h' : kmhToMph(previousSpeed).toFixed(1) + ' mph'}`}
-        >
-          <div className="flex items-baseline gap-1 font-mono min-w-0">
-            <span className="text-[25px] sm:text-[32px] font-black tracking-tighter text-white group-hover:text-emerald-400 transition leading-none">
-              {unitSystem === 'metric' ? previousSpeed.toFixed(1) : kmhToMph(previousSpeed).toFixed(1)}
-            </span>
-            <span className="text-[12px] sm:text-[15px] font-semibold text-neutral-400">
-              {unitSystem === 'metric' ? 'km/h' : 'mph'}
-            </span>
-          </div>
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <span className="text-[13px] sm:text-[16px] font-bold text-neutral-300 uppercase tracking-tight select-none">
-              Switch
-            </span>
-            <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 group-hover:rotate-180 transition duration-300 shrink-0" />
-          </div>
-        </button>
-
-        {/* Keypad Display Box (light blue #a3d6d6 with black font when typing before Enter is pressed; #545454 otherwise) */}
-        <div
-          style={{
-            backgroundColor: keypadValue !== '' ? '#a3d6d6' : '#545454',
-            fontWeight: 'bold',
-            fontSize: '18px',
-            color: keypadValue !== '' ? '#000000' : '#d4d4d4',
-            height: '80px',
-          }}
-          className="h-[80px] flex items-center justify-between px-2.5 sm:px-3.5 rounded-xl border border-[#2e3235] text-right font-mono shadow-inner transition-colors"
-        >
-          <span
-            className={`text-[13px] sm:text-[15px] font-bold uppercase tracking-tight font-sans ${
-              keypadValue !== '' ? 'text-black' : 'text-neutral-300'
-            }`}
-          >
-            Buffer
-          </span>
-          <div className="flex items-baseline gap-1">
-            <span
-              className={`text-[28px] sm:text-[32px] font-bold tracking-tighter leading-none ${
-                keypadValue !== '' ? 'text-black' : 'text-neutral-300'
-              }`}
-            >
-              {keypadValue || '—'}
-            </span>
-            <span
-              className={`text-[13px] sm:text-[16px] font-bold ${
-                keypadValue !== '' ? 'text-black' : 'text-neutral-300'
-              }`}
-            >
-              {unitSystem === 'metric' ? 'km/h' : 'mph'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Exact Pace Numpad (Enter Pace positioned above numbers 1, 2 & 3, 25% larger text) */}
-      <section className="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 pb-0.5" aria-label="Exact pace numpad">
-        <div className="flex-1 min-h-0 flex">
+        {/* Switch Card & Keypad Display Row (shrinks proportionally with keypad, capped at 76px max height) */}
+        <div className="flex-1 min-h-0 max-h-[76px] grid grid-cols-2 gap-2 sm:gap-3">
+          {/* Switch Button with container-query responsive typography */}
           <button
-            onClick={applyKeypad}
-            disabled={keypadValue === ''}
-            className={`w-full h-full rounded-xl font-bold flex items-center justify-center gap-2 text-[20px] sm:text-[22.5px] uppercase tracking-wider transition cursor-pointer border ${
-              keypadValue !== ''
-                ? 'bg-[#4ade80] text-[#052e16] border-[#16a34a] border-b-4 hover:brightness-105 active:translate-y-1 active:border-b-0'
-                : 'bg-[#222527] text-neutral-500 border-[#2e3235] cursor-not-allowed opacity-60'
-            }`}
-            aria-label="Enter typed pace"
+            onClick={recallPrevious}
+            className="[container-type:size] h-full w-full flex items-center justify-between gap-1 px-2 sm:px-3.5 rounded-xl bg-[#222527] border border-[#2e3235] hover:border-emerald-500/40 transition group cursor-pointer text-left overflow-hidden"
+            title="Tap to switch with Current Pace (Interval Mode)"
+            aria-label={`Switch with previous pace of ${unitSystem === 'metric' ? previousSpeed.toFixed(1) + ' km/h' : kmhToMph(previousSpeed).toFixed(1) + ' mph'}`}
           >
-            <span>Enter pace</span>
-            <CornerDownLeft className="w-6 h-6" />
+            <div className="flex items-baseline font-mono min-w-0">
+              <span className="text-[clamp(20px,min(74cqh,25cqw),62px)] leading-none font-black tracking-tighter text-white group-hover:text-emerald-400 transition whitespace-nowrap">
+                {unitSystem === 'metric' ? previousSpeed.toFixed(1) : kmhToMph(previousSpeed).toFixed(1)}
+              </span>
+            </div>
+            <div className="flex flex-col items-end justify-center gap-0.5 shrink-0 leading-none">
+              <div className="flex items-center gap-1">
+                <span className="text-[clamp(9px,18cqh,13px)] font-bold text-neutral-300 uppercase tracking-tight select-none">
+                  Switch
+                </span>
+                <RotateCcw className="w-[clamp(11px,22cqh,16px)] h-[clamp(11px,22cqh,16px)] text-emerald-400 group-hover:rotate-180 transition duration-300 shrink-0" />
+              </div>
+              <span className="text-[clamp(10px,20cqh,14px)] font-semibold font-mono text-neutral-400">
+                {unitSystem === 'metric' ? 'km/h' : 'mph'}
+              </span>
+            </div>
           </button>
+
+          {/* Keypad Display Box (light blue #a3d6d6 with black font when typing before Enter is pressed; #545454 otherwise) */}
+          <div
+            style={{
+              backgroundColor: keypadValue !== '' ? '#a3d6d6' : '#545454',
+              fontWeight: 'bold',
+              color: keypadValue !== '' ? '#000000' : '#d4d4d4',
+            }}
+            className="[container-type:size] h-full w-full flex items-center justify-between gap-1 px-2.5 sm:px-3.5 rounded-xl border border-[#2e3235] text-right font-mono shadow-inner transition-colors overflow-hidden"
+          >
+            <div className="flex flex-col items-start justify-center gap-0.5 shrink-0 leading-none text-left">
+              <span
+                className={`text-[clamp(9px,18cqh,13px)] font-bold uppercase tracking-tight font-sans ${
+                  keypadValue !== '' ? 'text-black' : 'text-neutral-300'
+                }`}
+              >
+                Buffer
+              </span>
+              <span
+                className={`text-[clamp(10px,20cqh,14px)] font-bold ${
+                  keypadValue !== '' ? 'text-black' : 'text-neutral-300'
+                }`}
+              >
+                {unitSystem === 'metric' ? 'km/h' : 'mph'}
+              </span>
+            </div>
+            <div className="flex items-center justify-end min-w-0">
+              <span
+                className={`text-[clamp(22px,min(78cqh,27cqw),66px)] leading-none font-black tracking-tighter whitespace-nowrap ${
+                  keypadValue !== '' ? 'text-black' : 'text-neutral-300'
+                }`}
+              >
+                {keypadValue || '—'}
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div className="flex-[4] min-h-0 grid grid-cols-3 grid-rows-4 gap-1.5 sm:gap-2">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'].map((digit) => (
+        {/* Exact Pace Numpad (Enter Pace + 4 rows of digits, sharing remaining 5/6 height proportionally) */}
+        <section className="flex-[5] min-h-0 flex flex-col gap-1.5 sm:gap-2" aria-label="Exact pace numpad">
+          <div className="flex-1 min-h-0 flex">
             <button
-              key={digit}
-              onClick={() => pressKey(digit)}
-              className="btn-3d-keypad h-full w-full rounded-xl text-[30px] font-bold font-mono cursor-pointer flex items-center justify-center active:scale-[0.99]"
-              aria-label={`Keypad digit ${digit}`}
+              onClick={applyKeypad}
+              disabled={keypadValue === ''}
+              className={`[container-type:size] w-full h-full rounded-xl font-bold flex items-center justify-center gap-2 uppercase tracking-wider transition cursor-pointer border ${
+                keypadValue !== ''
+                  ? 'bg-[#4ade80] text-[#052e16] border-[#16a34a] border-b-4 hover:brightness-105 active:translate-y-1 active:border-b-0'
+                  : 'bg-[#222527] text-neutral-500 border-[#2e3235] cursor-not-allowed opacity-60'
+              }`}
+              aria-label="Enter typed pace"
             >
-              {digit}
+              <span className="text-[clamp(16px,50cqh,32px)] leading-none">Enter pace</span>
+              <CornerDownLeft className="w-[clamp(18px,50cqh,32px)] h-[clamp(18px,50cqh,32px)] shrink-0" />
             </button>
-          ))}
+          </div>
 
-          <button
-            onClick={() => pressKey('backspace')}
-            className="btn-3d-keypad h-full w-full rounded-xl flex items-center justify-center text-neutral-300 hover:text-red-400 cursor-pointer active:scale-[0.99]"
-            aria-label="Delete last digit"
-          >
-            <Delete className="w-[30px] h-[30px]" />
-          </button>
-        </div>
-      </section>
+          <div className="flex-[4] min-h-0 grid grid-cols-3 grid-rows-4 gap-1.5 sm:gap-2">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'].map((digit) => (
+              <button
+                key={digit}
+                onClick={() => pressKey(digit)}
+                className="[container-type:size] btn-3d-keypad h-full w-full rounded-xl font-bold font-mono cursor-pointer flex items-center justify-center active:scale-[0.99]"
+                aria-label={`Keypad digit ${digit}`}
+              >
+                <span className="text-[clamp(20px,64cqh,56px)] leading-none">{digit}</span>
+              </button>
+            ))}
+
+            <button
+              onClick={() => pressKey('backspace')}
+              className="[container-type:size] btn-3d-keypad h-full w-full rounded-xl flex items-center justify-center text-neutral-300 hover:text-red-400 cursor-pointer active:scale-[0.99]"
+              aria-label="Delete last digit"
+            >
+              <Delete className="w-[clamp(20px,54cqh,42px)] h-[clamp(20px,54cqh,42px)]" />
+            </button>
+          </div>
+        </section>
+      </div>
 
       {/* Android System Gesture Navigation Bar (WindowInsets.Type.navigationBars() — swipe up to minimize / go home, swipe up & hold for Recent apps, swipe left/right to switch apps) */}
       <footer

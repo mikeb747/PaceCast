@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -326,32 +327,55 @@ fun PaceCastScreen(
                 onAdjust = { delta -> applyAdjustment(delta) }
             )
 
-            // Speed Presets Section: 52dp buttons
-            PresetsSection(
-                currentSpeed = currentSpeed,
-                presets = presets,
-                unitSystem = unitSystem,
-                onSelectPreset = { preset -> selectPreset(preset) },
-                onLongPressPreset = { index -> openPresetEditor(index) }
-            )
+            // Speed Presets Header
+            PresetsHeaderRow()
 
-            // Switch Card & Keypad Display Row: Switch inside box, #545454 typed buffer
-            RecallAndDisplayRow(
-                previousSpeed = previousSpeed,
-                keypadBuffer = keypadBuffer,
-                unitSystem = unitSystem,
-                onRecall = { swapPaces() }
-            )
-
-            // Exact Pace Numpad: Takes all remaining vertical space
-            KeypadSection(
-                keypadBuffer = keypadBuffer,
-                onKeyPress = { key -> handleKeyPress(key) },
-                onSubmit = { submitKeypadPace() },
+            // Proportional Bottom Control Area: Presets (max 52dp) + Switch/Buffer (max 76dp) + Keypad shrink together on compact screens
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-            )
+            ) {
+                val sectionGap = 8.dp
+                val usableHeight = (maxHeight - sectionGap * 2).coerceAtLeast(180.dp)
+                val presetRowHeight = (usableHeight * (0.68f / 6.68f)).coerceIn(28.dp, 52.dp)
+                val switchRowHeight = (usableHeight * (1.0f / 6.68f)).coerceIn(36.dp, 76.dp)
+
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(sectionGap)
+                ) {
+                    PresetsButtonRow(
+                        currentSpeed = currentSpeed,
+                        presets = presets,
+                        unitSystem = unitSystem,
+                        onSelectPreset = { preset -> selectPreset(preset) },
+                        onLongPressPreset = { index -> openPresetEditor(index) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(presetRowHeight)
+                    )
+
+                    RecallAndDisplayRow(
+                        previousSpeed = previousSpeed,
+                        keypadBuffer = keypadBuffer,
+                        unitSystem = unitSystem,
+                        onRecall = { swapPaces() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(switchRowHeight)
+                    )
+
+                    KeypadSection(
+                        keypadBuffer = keypadBuffer,
+                        onKeyPress = { key -> handleKeyPress(key) },
+                        onSubmit = { submitKeypadPace() },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                }
+            }
         }
 
         // Confirmation Dialog when turning off broadcasting
@@ -868,6 +892,13 @@ private fun CurrentPaceCard(
     onToggleUnit: () -> Unit,
     onAdjust: (Float) -> Unit
 ) {
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val readoutFontSize = when {
+        screenWidthDp >= 480 -> 66.sp
+        screenWidthDp >= 430 -> 58.sp
+        else -> 52.sp
+    }
+
     val displaySpeed = if (unitSystem == "metric") speedKmh else kmhToMph(speedKmh)
     val displaySpeedUnit = if (unitSystem == "metric") "km/h" else "mph"
     val displayPace = if (unitSystem == "metric") formatPaceKm(speedKmh) else formatPaceMile(speedKmh)
@@ -886,7 +917,7 @@ private fun CurrentPaceCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onToggleUnit() }
-                .padding(start = 10.dp, top = 6.dp, end = 10.dp, bottom = 3.dp),
+                .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -900,24 +931,30 @@ private fun CurrentPaceCard(
                     Text(
                         text = String.format(Locale.US, "%.1f", displaySpeed),
                         color = TextPrimary,
-                        fontSize = 44.sp,
+                        fontSize = readoutFontSize,
+                        lineHeight = readoutFontSize,
+                        letterSpacing = (-1.5).sp,
                         fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
+                    Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         text = displaySpeedUnit,
                         color = TextSecondary,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 5.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
 
                 Box(
                     modifier = Modifier
                         .width(1.dp)
-                        .height(38.dp)
+                        .height(44.dp)
                         .background(CharcoalBorder)
                 )
 
@@ -926,17 +963,23 @@ private fun CurrentPaceCard(
                     Text(
                         text = displayPace,
                         color = MintGreen,
-                        fontSize = 44.sp,
+                        fontSize = readoutFontSize,
+                        lineHeight = readoutFontSize,
+                        letterSpacing = (-1.5).sp,
                         fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
+                    Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         text = displayPaceUnit,
                         color = TextSecondary,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 5.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
             }
@@ -997,13 +1040,13 @@ private fun CurrentPaceCard(
                 Text(
                     text = "± 0.1",
                     color = TextPrimary,
-                    fontSize = 15.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Hold for 0.5",
                     color = TextSecondary,
-                    fontSize = 11.sp
+                    fontSize = 12.sp
                 )
             }
 
@@ -1059,7 +1102,8 @@ private fun FlushMinusButton(
         Text(
             text = "−",
             color = Color.White,
-            fontSize = 34.sp,
+            fontSize = 44.sp,
+            lineHeight = 44.sp,
             fontWeight = FontWeight.Bold
         )
     }
@@ -1106,65 +1150,68 @@ private fun FlushPlusButton(
         Text(
             text = "+",
             color = CharcoalCard,
-            fontSize = 34.sp,
+            fontSize = 44.sp,
+            lineHeight = 44.sp,
             fontWeight = FontWeight.Bold
         )
     }
 }
 
 @Composable
-private fun PresetsSection(
+private fun PresetsHeaderRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "PRESETS",
+            color = Color(0xFFB6B6B6),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+        Text(
+            text = "Press and hold to change",
+            color = Color(0xFFB6B6B6),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun PresetsButtonRow(
     currentSpeed: Float,
     presets: List<Float>,
     unitSystem: String,
     onSelectPreset: (Float) -> Unit,
-    onLongPressPreset: (Int) -> Unit
+    onLongPressPreset: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "PRESETS",
-                color = Color(0xFFB6B6B6),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
-            Text(
-                text = "Press and hold to change",
-                color = Color(0xFFB6B6B6),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            presets.forEachIndexed { index, preset ->
-                val displayPreset = getDisplayPresetSpeed(preset, unitSystem)
-                val isSelected = if (unitSystem == "metric") {
-                    Math.abs(currentSpeed - preset) < 0.05f
-                } else {
-                    Math.abs(roundToTenth(kmhToMph(currentSpeed)) - displayPreset) < 0.05f
-                }
-                PresetButton(
-                    displayPreset = displayPreset,
-                    isSelected = isSelected,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelectPreset(preset) },
-                    onLongPress = { onLongPressPreset(index) }
-                )
+        presets.forEachIndexed { index, preset ->
+            val displayPreset = getDisplayPresetSpeed(preset, unitSystem)
+            val isSelected = if (unitSystem == "metric") {
+                Math.abs(currentSpeed - preset) < 0.05f
+            } else {
+                Math.abs(roundToTenth(kmhToMph(currentSpeed)) - displayPreset) < 0.05f
             }
+            PresetButton(
+                displayPreset = displayPreset,
+                isSelected = isSelected,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                onClick = { onSelectPreset(preset) },
+                onLongPress = { onLongPressPreset(index) }
+            )
         }
     }
 }
@@ -1184,9 +1231,8 @@ private fun PresetButton(
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
-            .height(52.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (isSelected) MintGreenDark else Color(0xFF111213))
             .padding(bottom = if (isPressed) 1.dp else 3.dp)
@@ -1211,12 +1257,19 @@ private fun PresetButton(
             },
         contentAlignment = Alignment.Center
     ) {
+        val presetFontSize = minOf(maxHeight.value * 0.56f, maxWidth.value * 0.40f)
+            .coerceIn(14f, 26f).sp
+
         Text(
             text = label,
             color = if (isSelected) CharcoalCard else TextPrimary,
-            fontSize = 19.sp,
+            fontSize = presetFontSize,
+            lineHeight = presetFontSize,
+            letterSpacing = (-0.8).sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -1226,80 +1279,98 @@ private fun RecallAndDisplayRow(
     previousSpeed: Float,
     keypadBuffer: String,
     unitSystem: String,
-    onRecall: () -> Unit
+    onRecall: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val displayPrevSpeed = if (unitSystem == "metric") previousSpeed else kmhToMph(previousSpeed)
     val displayUnit = if (unitSystem == "metric") "km/h" else "mph"
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Switch Box with 'Switch' text inside next to the icon (80.dp tall, 25% larger text)
-        Box(
+        // Switch Box: shrinks proportionally with keypad rows and scales text to box height/width
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .height(80.dp)
+                .fillMaxHeight()
                 .clip(RoundedCornerShape(14.dp))
                 .background(ButtonNeutralBg)
                 .border(1.dp, CharcoalBorder, RoundedCornerShape(14.dp))
                 .clickable { onRecall() }
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
+            val switchNumberSize = minOf(maxHeight.value * 0.74f, maxWidth.value * 0.25f)
+                .coerceIn(20f, 62f).sp
+            val labelSize = (maxHeight.value * 0.18f).coerceIn(9f, 12f).sp
+            val unitSize = (maxHeight.value * 0.20f).coerceIn(10f, 13f).sp
+            val iconSize = (maxHeight.value * 0.22f).coerceIn(12f, 16f).dp
+
             Row(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = String.format(Locale.US, "%.1f", displayPrevSpeed),
-                        color = TextPrimary,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = (-0.8).sp
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
+                Text(
+                    text = String.format(Locale.US, "%.1f", displayPrevSpeed),
+                    color = TextPrimary,
+                    fontSize = switchNumberSize,
+                    lineHeight = switchNumberSize,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = (-1.5).sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "SWITCH",
+                            color = TextSecondary,
+                            fontSize = labelSize,
+                            lineHeight = labelSize,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Swap interval pace",
+                            tint = MintGreen,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
                     Text(
                         text = displayUnit,
                         color = TextSecondary,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(bottom = 3.dp)
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        text = "Switch",
-                        color = TextSecondary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.sp
-                    )
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Swap interval pace",
-                        tint = MintGreen,
-                        modifier = Modifier.size(18.dp)
+                        fontSize = unitSize,
+                        lineHeight = unitSize,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
         }
 
-        // Keypad Display (Buffer) Box (80.dp tall, 25% larger text; light blue #A3D6D6 with black font when typing before Enter is pressed; #545454 otherwise)
+        // Keypad Display (Buffer) Box: shrinks proportionally with keypad rows and scales up to 66.sp inside box
         val hasBuffer = keypadBuffer.isNotEmpty()
         val bufferBgColor = if (hasBuffer) Color(0xFFA3D6D6) else Color(0xFF545454)
         val bufferTextColor = if (hasBuffer) Color.Black else TextPrimary
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .height(80.dp)
+                .fillMaxHeight()
                 .clip(RoundedCornerShape(14.dp))
                 .background(bufferBgColor)
                 .border(
@@ -1307,39 +1378,55 @@ private fun RecallAndDisplayRow(
                     color = CharcoalBorder,
                     shape = RoundedCornerShape(14.dp)
                 )
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
+            val bufferNumberSize = minOf(maxHeight.value * 0.78f, maxWidth.value * 0.27f)
+                .coerceIn(22f, 66f).sp
+            val labelSize = (maxHeight.value * 0.18f).coerceIn(9f, 12f).sp
+            val unitSize = (maxHeight.value * 0.20f).coerceIn(10f, 13f).sp
+
             Row(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "BUFFER",
-                    color = bufferTextColor,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.2.sp
-                )
-
-                Row(verticalAlignment = Alignment.Bottom) {
+                Column(
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.Center
+                ) {
                     Text(
-                        text = if (hasBuffer) keypadBuffer else "—",
+                        text = "BUFFER",
                         color = bufferTextColor,
-                        fontSize = 28.sp,
+                        fontSize = labelSize,
+                        lineHeight = labelSize,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = (-0.8).sp
+                        letterSpacing = 0.2.sp,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = displayUnit,
                         color = bufferTextColor,
-                        fontSize = 14.sp,
+                        fontSize = unitSize,
+                        lineHeight = unitSize,
+                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 3.dp)
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
+
+                Text(
+                    text = if (hasBuffer) keypadBuffer else "—",
+                    color = bufferTextColor,
+                    fontSize = bufferNumberSize,
+                    lineHeight = bufferNumberSize,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = (-1.5).sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
@@ -1363,37 +1450,47 @@ private fun KeypadSection(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Enter pace button positioned ABOVE numbers 1, 2 & 3 (25% larger text)
+        // Enter pace button positioned ABOVE numbers 1, 2 & 3
         val isEnabled = keypadBuffer.isNotEmpty()
-        Button(
-            onClick = { if (isEnabled) onSubmit() },
-            enabled = isEnabled,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MintGreen,
-                disabledContainerColor = ButtonNeutralBg.copy(alpha = 0.5f)
-            ),
-            shape = RoundedCornerShape(12.dp),
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .fillMaxHeight()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            val enterFontSize = (maxHeight.value * 0.50f).coerceIn(16f, 32f).sp
+            val arrowSize = (maxHeight.value * 0.52f).coerceIn(18f, 32f).dp
+
+            Button(
+                onClick = { if (isEnabled) onSubmit() },
+                enabled = isEnabled,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MintGreen,
+                    disabledContainerColor = ButtonNeutralBg.copy(alpha = 0.5f)
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxSize()
             ) {
-                Text(
-                    text = "Enter pace",
-                    color = if (isEnabled) CharcoalCard else TextMuted,
-                    fontSize = 22.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = if (isEnabled) CharcoalCard else TextMuted,
-                    modifier = Modifier.size(28.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Enter pace",
+                        color = if (isEnabled) CharcoalCard else TextMuted,
+                        fontSize = enterFontSize,
+                        lineHeight = enterFontSize,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = if (isEnabled) CharcoalCard else TextMuted,
+                        modifier = Modifier.size(arrowSize)
+                    )
+                }
             }
         }
 
@@ -1427,7 +1524,7 @@ private fun Keypad3DButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF111213))
@@ -1437,11 +1534,20 @@ private fun Keypad3DButton(
             .clickable(interactionSource = interactionSource, indication = null) { onClick() },
         contentAlignment = Alignment.Center
     ) {
+        val keyFontSize = if (text == "DEL") {
+            (maxHeight.value * 0.44f).coerceIn(16f, 32f).sp
+        } else {
+            (maxHeight.value * 0.64f).coerceIn(20f, 56f).sp
+        }
+
         Text(
             text = text,
             color = Color.White,
-            fontSize = 27.5.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = keyFontSize,
+            lineHeight = keyFontSize,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

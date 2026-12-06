@@ -7,17 +7,25 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.Movie
+import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -30,8 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,6 +50,7 @@ import com.pacecast.app.ble.SpeedStateManager
 import com.pacecast.app.ble.WatchConnectionDetector
 import com.pacecast.app.ui.PaceCastScreen
 import com.pacecast.app.ui.theme.PaceCastTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -298,17 +306,14 @@ fun PaceCastAppContent(
     onToggleAdvertising: () -> Unit
 ) {
     var showSplash by remember { mutableStateOf(true) }
-    val splashScale = remember { Animatable(0.05f) }
     val splashAlpha = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
-        splashScale.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 500)
-        )
+        // Hold for one full animated panda cycle (~1.74s) before smoothly fading out
+        delay(1800L)
         splashAlpha.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = 700)
+            animationSpec = tween(durationMillis = 450)
         )
         showSplash = false
     }
@@ -321,36 +326,105 @@ fun PaceCastAppContent(
 
         if (showSplash) {
             PaceCastSplashScreen(
-                scale = splashScale.value,
-                alpha = splashAlpha.value
+                alpha = splashAlpha.value,
+                onDismiss = { showSplash = false }
             )
         }
     }
 }
 
 @Composable
-fun PaceCastSplashScreen(scale: Float, alpha: Float) {
-    val splashGreen = Color(0xFFEAFECD)
-    // Fade background color from green (#EAFECD) to black (#000000) as alpha animates from 1f -> 0f
-    val bgColor = androidx.compose.ui.graphics.lerp(Color.Black, splashGreen, alpha)
+fun PaceCastSplashScreen(
+    alpha: Float,
+    onDismiss: () -> Unit
+) {
+    val splashBackground = Color(0xFFE6F8CC)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor.copy(alpha = alpha)),
+            .graphicsLayer { this.alpha = alpha }
+            .background(splashBackground)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.panda_splash),
-            contentDescription = "PaceCast Splash",
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    this.alpha = alpha
-                },
-            contentScale = ContentScale.Fit
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    ImageView(ctx).apply {
+                        // CENTER_INSIDE centers at native 400x225px without ever enlarging/rescaling up
+                        scaleType = ImageView.ScaleType.CENTER_INSIDE
+                        contentDescription = "PaceCast Splash"
+                        val source = ImageDecoder.createSource(ctx.resources, R.raw.panda_splash)
+                        val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                            decoder.setTargetSize(info.size.width, info.size.height)
+                        }
+                        setImageDrawable(drawable)
+                        if (drawable is AnimatedImageDrawable) {
+                            drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                            drawable.start()
+                        }
+                    }
+                } else {
+                    CenteredGifMovieView(ctx, R.raw.panda_splash)
+                }
+            },
+            onRelease = { view ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && view is ImageView) {
+                    (view.drawable as? AnimatedImageDrawable)?.stop()
+                }
+            }
         )
+    }
+}
+
+/**
+ * Lightweight API 26–27 fallback that plays a centered GIF from res/raw at its exact native
+ * pixel dimensions without enlarging it.
+ */
+@Suppress("DEPRECATION")
+private class CenteredGifMovieView(
+    context: Context,
+    rawResId: Int
+) : View(context) {
+    private val movie: Movie? = context.resources.openRawResource(rawResId).use { input ->
+        Movie.decodeStream(input)
+    }
+    private var startTimeMs: Long = 0L
+
+    init {
+        setLayerType(LAYER_TYPE_SOFTWARE, null)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val gif = movie ?: return
+        val duration = gif.duration().takeIf { it > 0 } ?: 1740
+        val now = SystemClock.uptimeMillis()
+        if (startTimeMs == 0L) startTimeMs = now
+        gif.setTime(((now - startTimeMs) % duration).toInt())
+
+        val gifW = gif.width().toFloat()
+        val gifH = gif.height().toFloat()
+        if (gifW <= 0f || gifH <= 0f) return
+
+        // Never enlarge beyond 1:1 native pixel size; only scale down if view is smaller than GIF
+        val scale = minOf(1f, width / gifW, height / gifH)
+        val left = (width - gifW * scale) / 2f
+        val top = (height - gifH * scale) / 2f
+
+        canvas.save()
+        canvas.translate(left, top)
+        if (scale < 1f) {
+            canvas.scale(scale, scale)
+        }
+        gif.draw(canvas, 0f, 0f)
+        canvas.restore()
+        postInvalidateOnAnimation()
     }
 }
