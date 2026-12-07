@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { PaceController } from './components/PaceController';
 
-const SPLASH_HOLD_MS = 1800;
-const SPLASH_FADE_MS = 450;
+const SPLASH_HOLD_MS = 1740;
+const SPLASH_FADE_MS = 700;
 
 export default function App() {
   const [isBroadcasting, setIsBroadcasting] = useState<boolean>(true);
@@ -53,13 +53,13 @@ export default function App() {
         />
       </main>
 
-      {/* Animated Panda Splash Screen: centered native-size GIF on #E6F8CC background without enlarging */}
+      {/* Animated Panda Splash Screen: centered native-size GIF on #e0f1c9, loops continuously while fading out */}
       {splashPhase !== 'hidden' && (
         <div
           role="status"
           aria-label="PaceCast loading"
           onClick={() => setSplashPhase('hidden')}
-          className={`fixed inset-0 z-50 flex items-center justify-center bg-[#E6F8CC] transition-opacity duration-[450ms] cursor-pointer ${
+          className={`fixed inset-0 z-50 flex items-center justify-center bg-[#e0f1c9] transition-opacity duration-700 ease-out cursor-pointer ${
             splashPhase === 'fading' ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >

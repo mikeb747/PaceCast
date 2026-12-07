@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -309,11 +308,11 @@ fun PaceCastAppContent(
     val splashAlpha = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
-        // Hold for one full animated panda cycle (~1.74s) before smoothly fading out
-        delay(1800L)
+        // Hold for 1 full animated panda cycle (1740ms), then keep looping while smoothly cross-fading out
+        delay(1740L)
         splashAlpha.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = 450)
+            animationSpec = tween(durationMillis = 700)
         )
         showSplash = false
     }
@@ -338,13 +337,12 @@ fun PaceCastSplashScreen(
     alpha: Float,
     onDismiss: () -> Unit
 ) {
-    val splashBackground = Color(0xFFE6F8CC)
+    val splashBackground = Color(0xFFE0F1C9)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { this.alpha = alpha }
-            .background(splashBackground)
+            .background(splashBackground.copy(alpha = alpha))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -372,6 +370,17 @@ fun PaceCastSplashScreen(
                     }
                 } else {
                     CenteredGifMovieView(ctx, R.raw.panda_splash)
+                }
+            },
+            update = { view ->
+                // Fade the native view directly so the GIF continues looping smoothly during cross-fade
+                view.alpha = alpha
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && view is ImageView) {
+                    val drawable = view.drawable as? AnimatedImageDrawable
+                    if (drawable != null && !drawable.isRunning) {
+                        drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                        drawable.start()
+                    }
                 }
             },
             onRelease = { view ->
