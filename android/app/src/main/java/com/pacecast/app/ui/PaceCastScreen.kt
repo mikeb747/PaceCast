@@ -7,15 +7,21 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -33,7 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +51,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -55,6 +64,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val KMH_TO_MPH = 0.621371192f
@@ -98,6 +108,7 @@ fun PaceCastScreen(
     var isAccessibilityOverlayEnabled by remember {
         mutableStateOf(com.pacecast.app.ble.PaceCastIslandAccessibilityService.isServiceEnabled(context))
     }
+    var isDynamicIslandBannerDismissed by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -300,8 +311,12 @@ fun PaceCastScreen(
                 }
             )
 
-            // Prompt to enable Dynamic Island Accessibility Service so the island sits above the Status Bar and receives taps
-            if (isAdvertising && !isAccessibilityOverlayEnabled) {
+            // Prompt to enable Dynamic Island Accessibility Service (swipe away to dismiss until next app launch)
+            AnimatedVisibility(
+                visible = isAdvertising && !isAccessibilityOverlayEnabled && !isDynamicIslandBannerDismissed,
+                exit = shrinkVertically(animationSpec = tween(durationMillis = 200)) +
+                    fadeOut(animationSpec = tween(durationMillis = 150))
+            ) {
                 DynamicIslandPermissionBanner(
                     onRequestPermission = {
                         try {
@@ -310,6 +325,9 @@ fun PaceCastScreen(
                             }
                             context.startActivity(intent)
                         } catch (_: Exception) {}
+                    },
+                    onDismiss = {
+                        isDynamicIslandBannerDismissed = true
                     }
                 )
             }
@@ -845,42 +863,115 @@ private fun GarminPhoneLinkWarningBanner(watchName: String) {
 }
 
 @Composable
-private fun DynamicIslandPermissionBanner(onRequestPermission: () -> Unit) {
-    Row(
+private fun DynamicIslandPermissionBanner(
+    onRequestPermission: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val offsetX = remember { Animatable(0f) }
+    var bannerWidthPx by remember { mutableStateOf(0f) }
+    var isDismissing by remember { mutableStateOf(false) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+
+    val dismissProgress = if (bannerWidthPx > 0f) {
+        (abs(offsetX.value) / bannerWidthPx).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF0A2216))
-            .border(1.dp, MintGreen.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-            .clickable { onRequestPermission() }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .onSizeChanged { size -> bannerWidthPx = size.width.toFloat() }
+            .pointerInput(Unit) {
+                var lastDragDelta = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { lastDragDelta = 0f },
+                    onDragEnd = {
+                        if (isDismissing) return@detectHorizontalDragGestures
+                        val threshold = if (bannerWidthPx > 0f) bannerWidthPx * 0.30f else 180f
+                        val isQuickFlick = abs(lastDragDelta) > 25f &&
+                            abs(offsetX.value) > 40f &&
+                            (lastDragDelta * offsetX.value > 0f)
+                        if (abs(offsetX.value) >= threshold || isQuickFlick) {
+                            isDismissing = true
+                            val direction = if (offsetX.value >= 0f) 1f else -1f
+                            val targetX = direction * (if (bannerWidthPx > 0f) bannerWidthPx * 1.15f else 1000f)
+                            coroutineScope.launch {
+                                offsetX.animateTo(
+                                    targetValue = targetX,
+                                    animationSpec = tween(durationMillis = 180)
+                                )
+                                currentOnDismiss()
+                            }
+                        } else {
+                            coroutineScope.launch {
+                                offsetX.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring()
+                                )
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        if (!isDismissing) {
+                            coroutineScope.launch {
+                                offsetX.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring()
+                                )
+                            }
+                        }
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        if (isDismissing) return@detectHorizontalDragGestures
+                        change.consume()
+                        lastDragDelta = dragAmount
+                        coroutineScope.launch {
+                            offsetX.snapTo(offsetX.value + dragAmount)
+                        }
+                    }
+                )
+            }
     ) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .graphicsLayer { alpha = (1f - dismissProgress * 0.85f).coerceIn(0f, 1f) }
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF0A2216))
+                .border(1.dp, MintGreen.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                .clickable(enabled = !isDismissing) { onRequestPermission() }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(MintGreen)
-            )
-            Text(
-                text = "Dynamic Island: Tap to enable 'PaceCast Dynamic Island' in Accessibility for tap-to-restore",
-                color = MintGreen,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(MintGreen)
+                )
+                Text(
+                    text = "Dynamic Island: Tap to enable 'PaceCast Dynamic Island' in Accessibility for tap-to-restore",
+                    color = MintGreen,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowRight,
+                contentDescription = "Enable Dynamic Island",
+                tint = MintGreen,
+                modifier = Modifier.size(18.dp)
             )
         }
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowRight,
-            contentDescription = "Enable Dynamic Island",
-            tint = MintGreen,
-            modifier = Modifier.size(18.dp)
-        )
     }
 }
 
